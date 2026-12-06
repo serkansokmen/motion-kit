@@ -2,6 +2,8 @@
 
 Code-driven explainer animations. Each frame is a pure function of time, so preview and export match frame for frame.
 
+![The explainer example scene](media/explainer.gif)
+
 ```
 motion.js          engine: nodes, tweens, easing, charts (no deps)
 index.html         player: scrub, play, frame-step; ?scene=<name>
@@ -22,7 +24,17 @@ pnpm export explainer --scale 0.5 --from 4 --to 8 --out out/draft.mp4
 
 Player keys: `Space` play/pause · `←/→` ±1 frame · `Shift+←/→` ±1 s · `Home`/`End`. The frame is kept in the URL hash, so reloading after an edit lands on the same frame.
 
-Export flags: `--workers 4` (parallel pages), `--crf 16`, `--scale`, `--from/--to` (seconds). Uses the installed Chrome; set `CHROME_PATH` to use a different one.
+Export flags: `--workers 4` (parallel pages), `--crf 16`, `--scale`, `--from/--to` (seconds). Uses the installed Chrome; set `CHROME_PATH` to use a different one. Needs `ffmpeg` on your `PATH`.
+
+## Examples
+
+| Scene | What it shows |
+| --- | --- |
+| [`explainer`](scenes/explainer.js) | 12 s, three numbered sections: masked headlines, a scrubbing timeline, bar and line charts, a pipeline diagram. |
+| [`type`](scenes/type.js) | 6 s kinetic type: staggered masked words, a tile grid with colour tweens, a count-up. |
+| [`loop`](scenes/loop.js) | 6 s seamless loop: everything driven by the loop phase with whole-number turns, so the last frame runs into the first. |
+
+<img src="media/loop.gif" alt="The loop example scene" width="360">
 
 ## API
 
@@ -46,3 +58,7 @@ node.to(at, dur, { x: 100, color: '#78f2d4' }, ease.outCubic)      // numbers, c
 ```
 
 Common props on every node: `x y rotation scale scaleX scaleY opacity clip`. Use `rng(seed)`, never `Math.random`, so renders stay deterministic.
+
+## License
+
+[MIT](LICENSE)
