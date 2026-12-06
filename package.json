@@ -1,0 +1,12 @@
+{
+  "name": "motion-kit",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node serve.mjs",
+    "export": "node export.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.65.2"
+  }
+}

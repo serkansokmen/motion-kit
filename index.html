@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>motion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..900&family=Hanken+Grotesk:wght@300..800&family=JetBrains+Mono:wght@400;500;700&display=block">
+<style>
+  :root { --ink: #090909; --paper: #ededed; --dim: #ededed80; --rule: #ededed26; --teal: #78f2d4; }
+  * { box-sizing: border-box; margin: 0; border-radius: 0; }
+  html, body { height: 100%; background: #050505; color: var(--paper);
+    font: 500 11px/1 "JetBrains Mono", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
+  body { display: grid; grid-template-rows: 1fr auto; }
+  main { display: grid; place-items: center; min-height: 0; padding: 24px; }
+  canvas { display: block; max-width: 100%; max-height: calc(100vh - 110px); border: 1px solid var(--rule); }
+  footer { display: grid; grid-template-columns: auto auto 1fr auto; gap: 20px; align-items: center;
+    padding: 14px 24px; border-top: 1px solid var(--rule); }
+  button { background: none; color: var(--paper); border: 1px solid var(--paper); font: inherit;
+    letter-spacing: inherit; padding: 8px 14px; cursor: pointer; min-width: 72px; }
+  button:hover { background: var(--paper); color: var(--ink); }
+  #name { color: var(--teal); }
+  #tc { color: var(--dim); font-variant-numeric: tabular-nums; }
+  input[type=range] { appearance: none; width: 100%; height: 16px; background: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-runnable-track { height: 1px; background: var(--rule); }
+  input[type=range]::-webkit-slider-thumb { appearance: none; width: 2px; height: 16px; margin-top: -8px; background: var(--teal); }
+  pre { color: var(--teal); text-transform: none; white-space: pre-wrap; }
+  body.export footer { display: none; }
+  body.export main { padding: 0; }
+  body.export canvas { border: 0; max-width: none; max-height: none; }
+</style>
+</head>
+<body>
+<main><canvas></canvas></main>
+<footer>
+  <button id="play">Play</button>
+  <span id="name"></span>
+  <input id="scrub" type="range" min="0" value="0" step="1">
+  <span id="tc"></span>
+</footer>
+<script type="module">
+  const q = new URLSearchParams(location.search);
+  const name = q.get('scene') || 'explainer';
+  const scale = Number(q.get('scale') || 1);
+  const $ = (s) => document.querySelector(s);
+
+  async function main() {
+    const { default: scene } = await import(`./scenes/${name}.js`);
+    await scene.ready();
+    const canvas = $('canvas');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    canvas.width = Math.round(scene.width * scale);
+    canvas.height = Math.round(scene.height * scale);
+    const { fps, frames } = scene;
+
+    // Exporter hook: deterministic frame → PNG data URL.
+    window.__motion = {
+      fps, frames, width: canvas.width, height: canvas.height,
+      frame(i) { scene.render(ctx, i / fps); return canvas.toDataURL('image/png'); },
+    };
+    if (q.has('export')) {
+      document.body.classList.add('export');
+      window.__motion.ready = true;
+      return;
+    }
+
+    const scrub = $('#scrub'), tc = $('#tc'), play = $('#play');
+    $('#name').textContent = name;
+    scrub.max = frames - 1;
+    const fmt = (s) => s.toFixed(2).padStart(5, '0');
+    let f = Math.min(frames - 1, Number(location.hash.match(/f=(\d+)/)?.[1] ?? 0));
+    let playing = false, t0 = 0, f0 = 0;
+
+    const draw = () => {
+      scene.render(ctx, f / fps);
+      scrub.value = f;
+      tc.textContent = `${fmt(f / fps)} / ${fmt(frames / fps)} · F ${String(f).padStart(4, '0')}`;
+    };
+    const seek = (n) => {
+      f = ((n % frames) + frames) % frames;
+      if (playing) { t0 = performance.now(); f0 = f; }
+      else history.replaceState(null, '', `#f=${f}`);
+      draw();
+    };
+    const toggle = () => {
+      playing = !playing;
+      play.textContent = playing ? 'Pause' : 'Play';
+      t0 = performance.now(); f0 = f;
+      if (playing) requestAnimationFrame(tick); else seek(f);
+    };
+    const tick = (now) => {
+      if (!playing) return;
+      const n = f0 + Math.floor(((now - t0) / 1000) * fps);
+      if (n !== f) { f = n % frames; draw(); }
+      requestAnimationFrame(tick);
+    };
+
+    play.onclick = toggle;
+    scrub.oninput = () => seek(Number(scrub.value));
+    addEventListener('keydown', (e) => {
+      const step = e.shiftKey ? fps : 1;
+      if (e.code === 'Space') { e.preventDefault(); toggle(); }
+      else if (e.key === 'ArrowRight') seek(f + step);
+      else if (e.key === 'ArrowLeft') seek(f - step);
+      else if (e.key === 'Home') seek(0);
+      else if (e.key === 'End') seek(frames - 1);
+      else return;
+      play.blur();
+    });
+    draw();
+  }
+
+  main().catch((err) => {
+    $('main').innerHTML = `<pre>${String(err.stack || err)}</pre>`;
+    window.__motion = { error: String(err) };
+    console.error(err);
+  });
+</script>
+</body>
+</html>
