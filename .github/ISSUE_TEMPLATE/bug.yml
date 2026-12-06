@@ -1,0 +1,47 @@
+name: Bug report
+description: Something renders wrong, differs between player and export, or crashes.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: scene
+    attributes:
+      label: Scene
+      description: The smallest scene file that shows the problem. Paste it here.
+      render: js
+    validations:
+      required: true
+  - type: input
+    id: frame
+    attributes:
+      label: Time or frame
+      description: Where it goes wrong, e.g. `6.5 s` or `frame 390`.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Player (browser)
+        - Export (MP4 / still)
+        - Both
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: OS, Node version, browser / Chrome version, ffmpeg version if exporting.
+      placeholder: macOS 26, Node 24, Chrome 142, ffmpeg 8.0
+    validations:
+      required: true
+  - type: textarea
+    id: media
+    attributes:
+      label: Screenshot or clip
+      description: Drag a still or short clip here if it helps.
