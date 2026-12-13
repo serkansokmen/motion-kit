@@ -57,7 +57,7 @@
     // Exporter hook: deterministic frame → PNG data URL.
     window.__motion = {
       fps, frames, width: canvas.width, height: canvas.height,
-      frame(i) { scene.render(ctx, i / fps); return canvas.toDataURL('image/png'); },
+      async frame(i) { await scene.prepare(i / fps); scene.render(ctx, i / fps); return canvas.toDataURL('image/png'); },
     };
     if (q.has('export')) {
       document.body.classList.add('export');
@@ -72,8 +72,11 @@
     let f = Math.min(frames - 1, Number(location.hash.match(/f=(\d+)/)?.[1] ?? 0));
     let playing = false, t0 = 0, f0 = 0;
 
+    // Video seeks are async: draw now, and again once every video has the frame (unless the playhead moved on).
     const draw = () => {
+      const at = f;
       scene.render(ctx, f / fps);
+      scene.prepare(f / fps).then((moved) => { if (moved && at === f) scene.render(ctx, f / fps); });
       scrub.value = f;
       tc.textContent = `${fmt(f / fps)} / ${fmt(frames / fps)} · F ${String(f).padStart(4, '0')}`;
     };

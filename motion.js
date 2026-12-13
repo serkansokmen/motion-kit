@@ -145,6 +145,7 @@ export class Node {
   circle(p) { return this.add(new Circle(p)); }
   line(p) { return this.add(new Line(p)); }
   image(p) { return this.add(new Img(p)); }
+  video(p) { return this.add(new Video(p)); }
 }
 
 const fontStack = (f) => (f.includes(',') ? f : `"${f}", system-ui, sans-serif`);
@@ -267,6 +268,40 @@ export class Img extends Node {
   }
 }
 
+// A video clip, drawn at the clip time `time` (seconds), which you tween or drive like any prop, e.g.
+// .drive('time', (t) => t - 3 + 12.5) plays from 12.5 s of the clip starting 3 s into the scene. The scene seeks every
+// video to its frame before rendering (Scene.prepare), so export is frame-exact. Encode clips all-intra (-g 1) so a seek
+// is one decode, and give `fps` to land on frame centres.
+const videos = [];
+export class Video extends Node {
+  constructor(p) {
+    super(p, { src: '', w: 100, h: 100, ax: 0, ay: 0, time: 0, fps: 30 });
+    this.el = Object.assign(document.createElement('video'), { muted: true, playsInline: true, preload: 'auto', src: this.base.src });
+    pending.push(new Promise((res) => {
+      this.el.addEventListener('loadeddata', res, { once: true });
+      this.el.addEventListener('error', res, { once: true });
+    }));
+    videos.push(this);
+  }
+  // Seek to the frame for scene time t; true if it had to move.
+  async seek(t) {
+    const s = this.state(t);
+    const d = this.el.duration || 0;
+    const f = Math.max(0, Math.floor(s.time * s.fps + 1e-6));
+    const at = Math.min(Math.max(0, d - 0.5 / s.fps), (f + 0.5) / s.fps);
+    if (this.shown === at) return false;
+    this.shown = at;
+    await new Promise((res) => {
+      this.el.addEventListener('seeked', res, { once: true });
+      this.el.currentTime = at;
+    });
+    return true;
+  }
+  paint(ctx, s) {
+    if (this.el.readyState >= 2) ctx.drawImage(this.el, -s.w * s.ax, -s.h * s.ay, s.w, s.h);
+  }
+}
+
 // ── scene ─────────────────────────────────────────────────────────────────────
 export class Scene {
   constructor({ width = 1920, height = 1080, fps = 60, duration = 10, background = '#090909', fonts = [] } = {}) {
@@ -282,6 +317,12 @@ export class Scene {
   circle(p) { return this.root.circle(p); }
   line(p) { return this.root.line(p); }
   image(p) { return this.root.image(p); }
+  video(p) { return this.root.video(p); }
+  // Get every video to its frame for time t (the player and the exporter await this before render). True if any moved.
+  async prepare(t) {
+    const moved = await Promise.all(videos.map((v) => v.seek(t)));
+    return moved.some(Boolean);
+  }
 
   // Font specs are CSS font shorthands, e.g. '600 100px "Fraunces"'.
   async ready() {
